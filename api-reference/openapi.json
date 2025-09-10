@@ -1,8 +1,8 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "OpenAPI Plant Store",
-    "description": "A sample API that uses a plant store as an example to demonstrate features in the OpenAPI specification",
+    "title": "Lead Management API",
+    "description": "API for managing leads and transactions in the system",
     "license": {
       "name": "MIT"
     },
@@ -16,79 +16,124 @@
   "security": [
     {
       "bearerAuth": []
+    },
+    {
+      "apiKeyAuth": []
     }
   ],
   "paths": {
-    "/plants": {
+    "/health": {
       "get": {
-        "description": "Returns all plants from the system that the user has access to",
-        "parameters": [
-          {
-            "name": "limit",
-            "in": "query",
-            "description": "The maximum number of results to return",
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
+        "description": "Health check endpoint to verify that the API gateway is running.",
+        "security": [],
         "responses": {
           "200": {
-            "description": "Plant response",
+            "description": "Service is healthy.",
+            "content": {}
+          }
+        }
+      }
+    },
+    "/api/leads": {
+      "post": {
+        "description": "Ingests one or more leads into the system. Validates, deduplicates, and stores lead data. Triggers downstream processing and metrics.",
+        "requestBody": {
+          "description": "Lead data to ingest. Each lead must include either an email or phone number.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "leads": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Lead"
+                    }
+                  }
+                }
+              },
+              "required": true
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Leads successfully ingested.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Plant"
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    }
                   }
                 }
               }
             }
           },
           "400": {
-            "description": "Unexpected error",
+            "description": "Malformed or missing data.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "description": "Creates a new plant in the store",
-        "requestBody": {
-          "description": "Plant to add to the store",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewPlant"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "plant response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Plant"
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
           },
-          "400": {
-            "description": "unexpected error",
+          "422": {
+            "description": "Lead is duplicate or in suppression/source list.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "content": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request limit for the source exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
@@ -96,32 +141,301 @@
         }
       }
     },
-    "/plants/{id}": {
-      "delete": {
-        "description": "Deletes a single plant based on the ID supplied",
+    "/api/leads/check": {
+      "get": {
+        "description": "Checks if a lead (by email and/or phone) exists in any of the supported lead databases.",
         "parameters": [
           {
-            "name": "id",
-            "in": "path",
-            "description": "ID of plant to delete",
-            "required": true,
+            "name": "email",
+            "in": "query",
+            "description": "Email address to check",
             "schema": {
-              "type": "integer",
-              "format": "int64"
+              "type": "string"
+            }
+          },
+          {
+            "name": "phone",
+            "in": "query",
+            "description": "Phone number to check",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "db",
+            "in": "query",
+            "description": "Database to check against",
+            "schema": {
+              "type": "string"
             }
           }
         ],
         "responses": {
-          "204": {
-            "description": "Plant deleted",
-            "content": {}
-          },
-          "400": {
-            "description": "unexpected error",
+          "200": {
+            "description": "Lead exists in the database(s).",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid database key provided.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lead does not exist in the database(s).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leads/{apiKey}": {
+      "get": {
+        "description": "Ingests a single lead using query string parameters instead of a JSON body. Equivalent to POST /leads, but for GET requests with data in the URL.",
+        "parameters": [
+          {
+            "name": "apiKey",
+            "in": "path",
+            "description": "API key for authentication",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "description": "Email address",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "phone",
+            "in": "query",
+            "description": "Phone number",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Lead successfully ingested.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed or missing data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Lead is duplicate or in suppression/source list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "content": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Request limit for the source exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/transactions/loan": {
+      "post": {
+        "description": "Ingests a loan transaction into the system. Publishes the transaction to a message queue for further processing.",
+        "security": [
+          {
+            "apiKeyAuth": []
+          }
+        ],
+        "requestBody": {
+          "description": "Loan transaction data",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoanTransaction"
+              },
+              "required": true
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Transaction successfully ingested and published.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No content to process (SSN not provided).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed or missing data.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leads/import": {
+      "post": {
+        "description": "Imports leads in bulk via a CSV file upload. The file must be sent as multipart/form-data under the 'file' field. Each row should match the Lead structure.",
+        "requestBody": {
+          "description": "CSV file containing leads",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "CSV file containing leads"
+                  }
+                },
+                "required": ["file"]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "File accepted and import started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "File missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    }
+                  }
                 }
               }
             }
@@ -130,79 +444,447 @@
       }
     }
   },
-  "webhooks": {
-    "/plant/webhook": {
-      "post": {
-        "description": "Information about a new plant added to the store",
-        "requestBody": {
-          "description": "Plant added to the store",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewPlant"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Return a 200 status to indicate that the data was received successfully"
-          }
-        }
-      }
-    }
-  },
   "components": {
     "schemas": {
-      "Plant": {
-        "required": [
-          "name"
-        ],
+      "Lead": {
         "type": "object",
         "properties": {
-          "name": {
-            "description": "The name of the plant",
-            "type": "string"
+          "firstName": {
+            "type": "string",
+            "description": "First name"
           },
-          "tag": {
-            "description": "Tag to specify the type",
-            "type": "string"
+          "lastName": {
+            "type": "string",
+            "description": "Last name"
+          },
+          "email": {
+            "type": "string",
+            "description": "Email address"
+          },
+          "phone": {
+            "type": "string",
+            "description": "Phone number"
+          },
+          "ssn": {
+            "type": "string",
+            "description": "Social Security Number"
+          },
+          "birthDate": {
+            "type": "string",
+            "description": "Birth date"
+          },
+          "driverLicenseState": {
+            "type": "string",
+            "description": "Driver license state"
+          },
+          "driverLicenseNumber": {
+            "type": "string",
+            "description": "Driver license number"
+          },
+          "ownCar": {
+            "type": "string",
+            "description": "Whether the person owns a car"
+          },
+          "activeMilitary": {
+            "type": "string",
+            "description": "Whether the person is active military"
+          },
+          "ownHome": {
+            "type": "string",
+            "description": "Whether the person owns a home"
+          },
+          "address": {
+            "type": "string",
+            "description": "Address"
+          },
+          "address2": {
+            "type": "string",
+            "description": "Address line 2"
+          },
+          "addressNumber": {
+            "type": "string",
+            "description": "Address number"
+          },
+          "addressLengthMonths": {
+            "type": "string",
+            "description": "Length of time at address in months"
+          },
+          "city": {
+            "type": "string",
+            "description": "City"
+          },
+          "state": {
+            "type": "string",
+            "description": "State"
+          },
+          "homePhone": {
+            "type": "string",
+            "description": "Home phone number"
+          },
+          "workPhone": {
+            "type": "string",
+            "description": "Work phone number"
+          },
+          "bestTimeToCall": {
+            "type": "string",
+            "description": "Best time to call"
+          },
+          "incomeType": {
+            "type": "string",
+            "description": "Type of income"
+          },
+          "employer": {
+            "type": "string",
+            "description": "Employer name"
+          },
+          "employedMonths": {
+            "type": "string",
+            "description": "Length of employment in months"
+          },
+          "jobTitle": {
+            "type": "string",
+            "description": "Job title"
+          },
+          "monthlyIncome": {
+            "type": "string",
+            "description": "Monthly income"
+          },
+          "directDeposit": {
+            "type": "string",
+            "description": "Whether direct deposit is available"
+          },
+          "payFrequency": {
+            "type": "string",
+            "description": "Pay frequency"
+          },
+          "payDate1": {
+            "type": "string",
+            "description": "First pay date"
+          },
+          "payDate2": {
+            "type": "string",
+            "description": "Second pay date"
+          },
+          "bankAccountType": {
+            "type": "string",
+            "description": "Bank account type"
+          },
+          "bankAba": {
+            "type": "string",
+            "description": "Bank ABA routing number"
+          },
+          "bankAccountNumber": {
+            "type": "string",
+            "description": "Bank account number"
+          },
+          "bankAccountLengthMonths": {
+            "type": "string",
+            "description": "Length of time with bank account in months"
+          },
+          "bankName": {
+            "type": "string",
+            "description": "Bank name"
+          },
+          "bankPhone": {
+            "type": "string",
+            "description": "Bank phone number"
+          },
+          "ipAddress": {
+            "type": "string",
+            "description": "IP address"
+          },
+          "domain": {
+            "type": "string",
+            "description": "Domain"
+          },
+          "source": {
+            "type": "string",
+            "description": "Lead source"
+          },
+          "price": {
+            "type": "string",
+            "description": "Price"
+          },
+          "creditScore": {
+            "type": "string",
+            "description": "Credit score"
+          },
+          "loanAmount": {
+            "type": "string",
+            "description": "Loan amount"
+          },
+          "loanReason": {
+            "type": "string",
+            "description": "Reason for loan"
+          },
+          "loanPreference": {
+            "type": "string",
+            "description": "Loan preference"
+          },
+          "zodiac": {
+            "type": "string",
+            "description": "Zodiac sign"
+          },
+          "zip": {
+            "type": "string",
+            "description": "ZIP code"
+          },
+          "vertical": {
+            "type": "string",
+            "description": "Vertical"
+          },
+          "optInDate": {
+            "type": "string",
+            "description": "Opt-in date"
+          },
+          "debtAmount": {
+            "type": "string",
+            "description": "Debt amount"
+          },
+          "ua": {
+            "type": "string",
+            "description": "User agent"
+          },
+          "jornayaId": {
+            "type": "string",
+            "description": "Jornaya ID"
+          },
+          "trustedFormId": {
+            "type": "string",
+            "description": "TrustedForm ID"
+          },
+          "consentId": {
+            "type": "string",
+            "description": "Consent ID"
+          },
+          "brand": {
+            "type": "string",
+            "description": "Brand"
+          },
+          "cid": {
+            "type": "string",
+            "description": "Campaign ID"
+          },
+          "txid": {
+            "type": "string",
+            "description": "Transaction ID"
+          },
+          "last4ssn": {
+            "type": "string",
+            "description": "Last 4 digits of SSN"
           }
-        }
-      },
-      "NewPlant": {
-        "allOf": [
+        },
+        "anyOf": [
           {
-            "$ref": "#/components/schemas/Plant"
+            "required": ["email"]
           },
           {
-            "required": [
-              "id"
-            ],
-            "type": "object",
-            "properties": {
-              "id": {
-                "description": "Identification number of the plant",
-                "type": "integer",
-                "format": "int64"
-              }
-            }
+            "required": ["phone"]
           }
         ]
       },
-      "Error": {
-        "required": [
-          "error",
-          "message"
-        ],
+      "LoanTransaction": {
         "type": "object",
         "properties": {
-          "error": {
-            "type": "integer",
-            "format": "int32"
+          "revenue": {
+            "type": "string",
+            "description": "Revenue amount"
           },
-          "message": {
-            "type": "string"
+          "userIp": {
+            "type": "string",
+            "description": "User IP address"
+          },
+          "userAgent": {
+            "type": "string",
+            "description": "User agent string"
+          },
+          "employerLengthMonths": {
+            "type": "string",
+            "description": "Length of employment in months"
+          },
+          "employerName": {
+            "type": "string",
+            "description": "Employer name"
+          },
+          "loanAmount": {
+            "type": "string",
+            "description": "Loan amount"
+          },
+          "jobTitle": {
+            "type": "string",
+            "description": "Job title"
+          },
+          "activeMilitary": {
+            "type": "string",
+            "description": "Whether active military"
+          },
+          "ssn": {
+            "type": "string",
+            "description": "Social Security Number"
+          },
+          "driversLicenseNumber": {
+            "type": "string",
+            "description": "Driver's license number"
+          },
+          "driversLicenseState": {
+            "type": "string",
+            "description": "Driver's license state"
+          },
+          "incomeType": {
+            "type": "string",
+            "description": "Type of income"
+          },
+          "incomePaymentFrequency": {
+            "type": "string",
+            "description": "Income payment frequency"
+          },
+          "incomeNetMonthly": {
+            "type": "string",
+            "description": "Net monthly income"
+          },
+          "payDate1": {
+            "type": "string",
+            "description": "First pay date"
+          },
+          "payDate2": {
+            "type": "string",
+            "description": "Second pay date"
+          },
+          "bankDirectDeposit": {
+            "type": "string",
+            "description": "Whether direct deposit is available"
+          },
+          "bankAba": {
+            "type": "string",
+            "description": "Bank ABA routing number"
+          },
+          "bankName": {
+            "type": "string",
+            "description": "Bank name"
+          },
+          "bankAccountNumber": {
+            "type": "string",
+            "description": "Bank account number"
+          },
+          "bankAccountType": {
+            "type": "string",
+            "description": "Bank account type"
+          },
+          "bankAccountLengthMonths": {
+            "type": "string",
+            "description": "Length of time with bank account in months"
+          },
+          "firstName": {
+            "type": "string",
+            "description": "First name"
+          },
+          "lastName": {
+            "type": "string",
+            "description": "Last name"
+          },
+          "dob": {
+            "type": "string",
+            "description": "Date of birth"
+          },
+          "address": {
+            "type": "string",
+            "description": "Address"
+          },
+          "zip": {
+            "type": "string",
+            "description": "ZIP code"
+          },
+          "city": {
+            "type": "string",
+            "description": "City"
+          },
+          "state": {
+            "type": "string",
+            "description": "State"
+          },
+          "ownHome": {
+            "type": "string",
+            "description": "Whether owns home"
+          },
+          "addressLengthMonths": {
+            "type": "string",
+            "description": "Length of time at address in months"
+          },
+          "email": {
+            "type": "string",
+            "description": "Email address"
+          },
+          "phone": {
+            "type": "string",
+            "description": "Phone number"
+          },
+          "workPhone": {
+            "type": "string",
+            "description": "Work phone number"
+          },
+          "consentEmailSms": {
+            "type": "string",
+            "description": "Consent for email and SMS"
+          },
+          "webSiteUrl": {
+            "type": "string",
+            "description": "Website URL"
+          },
+          "source": {
+            "type": "string",
+            "description": "Source"
+          },
+          "loanReason": {
+            "type": "string",
+            "description": "Reason for loan"
+          },
+          "vertical": {
+            "type": "string",
+            "description": "Vertical"
+          },
+          "origin": {
+            "type": "string",
+            "description": "Origin"
+          },
+          "originTxid": {
+            "type": "string",
+            "description": "Origin transaction ID"
+          },
+          "jornayaId": {
+            "type": "string",
+            "description": "Jornaya ID"
+          },
+          "trustedformID": {
+            "type": "string",
+            "description": "TrustedForm ID"
+          },
+          "consentID": {
+            "type": "string",
+            "description": "Consent ID"
+          },
+          "tag": {
+            "type": "string",
+            "description": "Tag"
+          },
+          "brand": {
+            "type": "string",
+            "description": "Brand"
+          },
+          "debtAmount": {
+            "type": "string",
+            "description": "Debt amount"
+          },
+          "creditScore": {
+            "type": "string",
+            "description": "Credit score"
+          },
+          "internalTxid": {
+            "type": "string",
+            "description": "Internal transaction ID"
+          },
+          "hasCar": {
+            "type": "string",
+            "description": "Whether has car"
           }
         }
       }
@@ -211,6 +893,11 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer"
+      },
+      "apiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Api-Key"
       }
     }
   }

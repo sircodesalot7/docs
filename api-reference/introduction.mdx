@@ -1,28 +1,16 @@
 ---
 title: 'Introduction'
-description: 'Example section for showcasing API endpoints'
+description: 'Lead Management API documentation'
 ---
-
-<Note>
-  If you're not looking to build API reference documentation, you can delete
-  this section by removing the api-reference folder.
-</Note>
 
 ## Welcome
 
-There are two ways to build API documentation: [OpenAPI](https://mintlify.com/docs/api-playground/openapi/setup) and [MDX components](https://mintlify.com/docs/api-playground/mdx/configuration). For the starter kit, we are using the following OpenAPI specification.
+The Lead Management API provides endpoints for ingesting, checking, and managing leads and loan transactions. This API supports both individual lead submissions and bulk operations.
 
-<Card
-  title="Plant Store Endpoints"
-  icon="leaf"
-  href="https://github.com/mintlify/starter/blob/main/api-reference/openapi.json"
->
-  View the OpenAPI specification file
-</Card>
 
 ## Authentication
 
-All API endpoints are authenticated using Bearer tokens and picked up from the specification file.
+The API uses Bearer token authentication for all endpoints:
 
 ```json
 "security": [
@@ -31,3 +19,17 @@ All API endpoints are authenticated using Bearer tokens and picked up from the s
   }
 ]
 ```
+
+Include your bearer token in the Authorization header:
+
+```
+Authorization: Bearer YOUR_TOKEN_HERE
+```
+
+## Base URL
+
+All API endpoints are relative to the base URL: `http://sandbox.mintlify.com`
+
+## Rate Limiting
+
+The API implements rate limiting per source. If you exceed the request limit, you'll receive a 429 status code with the message "Request Limit Exceeded".

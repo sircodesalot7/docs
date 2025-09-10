@@ -1,0 +1,156 @@
+openapi: 3.0.3
+info:
+  title: Partner API
+  version: 1.0.0
+  description: API for lead ingestion and health checks.
+servers:
+  - url: https://api.yourdomain.com
+paths:
+  /health:
+    get:
+      summary: Health Check
+      description: Health check endpoint to verify that the API gateway is running.
+      responses:
+        '200':
+          description: Service is healthy.
+          content:
+            application/json:
+              schema:
+                type: object
+                example: { "status": "ok" }
+
+  /api/leads:
+    post:
+      summary: Ingest Leads
+      description: Ingests one or more leads into the system. Validates, deduplicates, and stores lead data. Triggers downstream processing and metrics. Each lead must include either an email address or phone number.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                leads:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Lead'
+      responses:
+        '201':
+          description: Leads successfully ingested.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                example: { "success": true }
+        '400':
+          description: Malformed or missing data.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
+                example: { "error": "wrong request data structure" }
+        '422':
+          description: Lead is duplicate or in suppression/source list.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  content: { type: string }
+                example: { "message": "duplicate value | data in suppression", "content": "string" }
+        '429':
+          description: Request limit for the source exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                example: { "success": false, "message": "Request Limit Exceeded" }
+        '500':
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
+                example: { "error": "internal server error" }
+
+components:
+  schemas:
+    Lead:
+      type: object
+      properties:
+        firstName: { type: string, description: "First name" }
+        lastName: { type: string, description: "Last name" }
+        email: { type: string, description: "Email address (required if phone not provided)" }
+        phone: { type: string, description: "Phone number (required if email not provided)" }
+        ssn: { type: string, description: "Social Security Number" }
+        birthDate: { type: string, description: "Birth date" }
+        driverLicenseState: { type: string, description: "Driver license state" }
+        driverLicenseNumber: { type: string, description: "Driver license number" }
+        ownCar: { type: string, description: "Whether the person owns a car" }
+        activeMilitary: { type: string, description: "Whether the person is active military" }
+        ownHome: { type: string, description: "Whether the person owns a home" }
+        address: { type: string, description: "Address" }
+        address2: { type: string, description: "Address line 2" }
+        addressNumber: { type: string, description: "Address number" }
+        addressLengthMonths: { type: string, description: "Length of time at address in months" }
+        city: { type: string, description: "City" }
+        state: { type: string, description: "State" }
+        homePhone: { type: string, description: "Home phone number" }
+        workPhone: { type: string, description: "Work phone number" }
+        bestTimeToCall: { type: string, description: "Best time to call" }
+        incomeType: { type: string, description: "Type of income" }
+        employer: { type: string, description: "Employer name" }
+        employedMonths: { type: string, description: "Length of employment in months" }
+        jobTitle: { type: string, description: "Job title" }
+        monthlyIncome: { type: string, description: "Monthly income" }
+        directDeposit: { type: string, description: "Whether direct deposit is available" }
+        payFrequency: { type: string, description: "Pay frequency" }
+        payDate1: { type: string, description: "First pay date" }
+        payDate2: { type: string, description: "Second pay date" }
+        bankAccountType: { type: string, description: "Bank account type" }
+        bankAba: { type: string, description: "Bank ABA routing number" }
+        bankAccountNumber: { type: string, description: "Bank account number" }
+        bankAccountLengthMonths: { type: string, description: "Length of time with bank account in months" }
+        bankName: { type: string, description: "Bank name" }
+        bankPhone: { type: string, description: "Bank phone number" }
+        ipAddress: { type: string, description: "IP address" }
+        domain: { type: string, description: "Domain" }
+        source: { type: string, description: "Lead source" }
+        price: { type: string, description: "Price" }
+        creditScore: { type: string, description: "Credit score" }
+        loanAmount: { type: string, description: "Loan amount" }
+        loanReason: { type: string, description: "Reason for loan" }
+        loanPreference: { type: string, description: "Loan preference" }
+        zodiac: { type: string, description: "Zodiac sign" }
+        zip: { type: string, description: "ZIP code" }
+        vertical: { type: string, description: "Vertical" }
+        optInDate: { type: string, description: "Opt-in date" }
+        debtAmount: { type: string, description: "Debt amount" }
+        ua: { type: string, description: "User agent" }
+        jornayaId: { type: string, description: "Jornaya ID" }
+        trustedFormId: { type: string, description: "TrustedForm ID" }
+        consentId: { type: string, description: "Consent ID" }
+        brand: { type: string, description: "Brand" }
+        cid: { type: string, description: "Campaign ID" }
+        txid: { type: string, description: "Transaction ID" }
+        last4ssn: { type: string, description: "Last 4 digits of SSN" }
+      required: [email, phone]
+      description: "Lead object. Note: Either email or phone must be provided (at least one is required)."
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
